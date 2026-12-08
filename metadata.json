@@ -1,0 +1,6 @@
+{
+  "name": "HireMind AI",
+  "description": "Evidence-Driven Recruitment Intelligence Platform for explainable, bias-aware candidate evaluation and semantic resume screening.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

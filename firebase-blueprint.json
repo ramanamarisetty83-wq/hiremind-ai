@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Recruiter, hiring manager, or auditor workspace profile isolated per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["recruiter", "hiring_manager", "auditor"] },
+        "organizationName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "organizationName", "createdAt", "updatedAt"]
+    },
+    "JobAnalysis": {
+      "title": "JobAnalysis",
+      "description": "Job requisition with structured requirements and configurable evaluation weights.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "department": { "type": "string", "maxLength": 120 },
+        "rawDescription": { "type": "string", "maxLength": 20000 },
+        "requiredSkills": { "type": "array" },
+        "preferredSkills": { "type": "array" },
+        "minYearsExperience": { "type": "number" },
+        "educationRequirement": { "type": "string", "maxLength": 200 },
+        "weights": { "type": "object" },
+        "status": { "type": "string", "enum": ["draft", "active", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "title", "department", "rawDescription", "status", "createdAt", "updatedAt"]
+    },
+    "CandidateEvaluationRecord": {
+      "title": "CandidateEvaluationRecord",
+      "description": "Persisted evidence-backed candidate evaluation summary for a job requisition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateCode": { "type": "string", "maxLength": 64 },
+        "fingerprint": { "type": "string", "maxLength": 128 },
+        "matchScore": { "type": "number" },
+        "evidenceCoverage": { "type": "number" },
+        "extractionConfidence": { "type": "number" },
+        "status": { "type": "string", "enum": ["queued", "processing", "completed", "needs_review"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "jobId", "candidateCode", "fingerprint", "matchScore", "evidenceCoverage", "extractionConfidence", "status", "createdAt", "updatedAt"]
+    },
+    "RecruiterNote": {
+      "title": "RecruiterNote",
+      "description": "Human recruiter review note attached to a candidate evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "evaluationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "evaluationId", "authorName", "content", "createdAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable evaluation and recruiter override audit trail record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "modelVersion": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "jobId", "action", "summary", "modelVersion", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated recruiter workspace profile."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobAnalysis" },
+      "description": "Job analysis requisitions owned by the authenticated user."
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/CandidateEvaluationRecord" },
+      "description": "Candidate evaluations linked to a job analysis and owner."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/RecruiterNote" },
+      "description": "Recruiter notes linked to candidate evaluations."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Append-only evaluation audit trail entries."
+    }
+  }
+}

@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'vishnumarisetty02@gmail.com'
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'organizationName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'organizationName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120
+        && data.role in ['recruiter', 'hiring_manager', 'auditor']
+        && data.organizationName is string && data.organizationName.size() > 0 && data.organizationName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'department', 'rawDescription', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'department', 'rawDescription', 'requiredSkills', 'preferredSkills', 'minYearsExperience', 'educationRequirement', 'weights', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.department is string && data.department.size() > 0 && data.department.size() <= 120
+        && data.rawDescription is string && data.rawDescription.size() > 0 && data.rawDescription.size() <= 20000
+        && data.status in ['draft', 'active', 'completed']
+        && (!('requiredSkills' in data) || (data.requiredSkills is list && data.requiredSkills.size() <= 50 && (data.requiredSkills.size() == 0 || data.requiredSkills[0] is string)))
+        && (!('preferredSkills' in data) || (data.preferredSkills is list && data.preferredSkills.size() <= 50 && (data.preferredSkills.size() == 0 || data.preferredSkills[0] is string)))
+        && (!('minYearsExperience' in data) || (data.minYearsExperience is number && data.minYearsExperience >= 0 && data.minYearsExperience <= 50))
+        && (!('educationRequirement' in data) || (data.educationRequirement is string && data.educationRequirement.size() <= 200))
+        && (!('weights' in data) || data.weights is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluation(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'jobId', 'candidateCode', 'fingerprint', 'matchScore', 'evidenceCoverage', 'extractionConfidence', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'jobId', 'candidateCode', 'fingerprint', 'matchScore', 'evidenceCoverage', 'extractionConfidence', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && data.candidateCode is string && data.candidateCode.size() > 0 && data.candidateCode.size() <= 64
+        && data.fingerprint is string && data.fingerprint.size() > 0 && data.fingerprint.size() <= 128
+        && data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100
+        && data.evidenceCoverage is number && data.evidenceCoverage >= 0 && data.evidenceCoverage <= 100
+        && data.extractionConfidence is number && data.extractionConfidence >= 0 && data.extractionConfidence <= 100
+        && data.status in ['queued', 'processing', 'completed', 'needs_review']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'evaluationId', 'authorName', 'content', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'evaluationId', 'authorName', 'content', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.evaluationId)
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 120
+        && data.content is string && data.content.size() > 0 && data.content.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'jobId', 'action', 'summary', 'modelVersion', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'jobId', 'action', 'summary', 'modelVersion', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 120
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 1000
+        && data.modelVersion is string && data.modelVersion.size() > 0 && data.modelVersion.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().role == 'recruiter'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organizationName', 'updatedAt']))
+        );
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(jobId) && isVerified()
+        && isValidJob(incoming())
+        && incoming().id == jobId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(jobId) && (isOwner(existing().ownerId) || isAdmin())
+        && isValidJob(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'completed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'department', 'rawDescription', 'requiredSkills', 'preferredSkills', 'minYearsExperience', 'educationRequirement', 'weights', 'status', 'updatedAt']);
+      allow delete: if isValidId(jobId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /evaluations/{evaluationId} {
+      allow get: if isValidId(evaluationId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(evaluationId) && isVerified()
+        && isValidEvaluation(incoming())
+        && incoming().id == evaluationId
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(evaluationId) && (isOwner(existing().ownerId) || isAdmin())
+        && isValidEvaluation(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().jobId == existing().jobId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['matchScore', 'evidenceCoverage', 'extractionConfidence', 'status', 'updatedAt']);
+      allow delete: if isValidId(evaluationId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(noteId) && isVerified()
+        && isValidNote(incoming())
+        && incoming().id == noteId
+        && exists(/databases/$(database)/documents/evaluations/$(incoming().evaluationId))
+        && get(/databases/$(database)/documents/evaluations/$(incoming().evaluationId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(noteId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isVerified()
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+    }
+  }
+}
